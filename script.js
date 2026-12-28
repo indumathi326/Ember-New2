@@ -340,6 +340,8 @@
   let selectedIndex = null;
   let isSwapping = false;
   let chainDepth = 0;
+  let validActions = 0;
+  let gravityDir = 0; // 0: Down, 1: Left, 2: Up, 3: Right (90deg clockwise)
 
   function renderCubeCell(btn, typeIdx) {
     const type = CUBE_TYPES[typeIdx];
@@ -408,6 +410,88 @@
     }
     void celebrationBanner.offsetWidth;
     celebrationBanner.classList.add("show");
+  }
+
+  function applyGravityAndRefill() {
+    const fallenIndices = new Set();
+    if (gravityDir === 0) {
+      // Down
+      for (let c = 0; c < GRID_SIZE; c++) {
+        let write = GRID_SIZE - 1;
+        for (let r = GRID_SIZE - 1; r >= 0; r--) {
+          const idx = r * GRID_SIZE + c;
+          if (board[idx] !== null) {
+            if (write !== r) fallenIndices.add(write * GRID_SIZE + c);
+            board[write * GRID_SIZE + c] = board[idx];
+            write--;
+          }
+        }
+        while (write >= 0) {
+          const t = write * GRID_SIZE + c;
+          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          fallenIndices.add(t);
+          write--;
+        }
+      }
+    } else if (gravityDir === 1) {
+      // Left
+      for (let r = 0; r < GRID_SIZE; r++) {
+        let write = 0;
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const idx = r * GRID_SIZE + c;
+          if (board[idx] !== null) {
+            if (write !== c) fallenIndices.add(r * GRID_SIZE + write);
+            board[r * GRID_SIZE + write] = board[idx];
+            write++;
+          }
+        }
+        while (write < GRID_SIZE) {
+          const t = r * GRID_SIZE + write;
+          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          fallenIndices.add(t);
+          write++;
+        }
+      }
+    } else if (gravityDir === 2) {
+      // Up
+      for (let c = 0; c < GRID_SIZE; c++) {
+        let write = 0;
+        for (let r = 0; r < GRID_SIZE; r++) {
+          const idx = r * GRID_SIZE + c;
+          if (board[idx] !== null) {
+            if (write !== r) fallenIndices.add(write * GRID_SIZE + c);
+            board[write * GRID_SIZE + c] = board[idx];
+            write++;
+          }
+        }
+        while (write < GRID_SIZE) {
+          const t = write * GRID_SIZE + c;
+          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          fallenIndices.add(t);
+          write++;
+        }
+      }
+    } else {
+      // Right
+      for (let r = 0; r < GRID_SIZE; r++) {
+        let write = GRID_SIZE - 1;
+        for (let c = GRID_SIZE - 1; c >= 0; c--) {
+          const idx = r * GRID_SIZE + c;
+          if (board[idx] !== null) {
+            if (write !== c) fallenIndices.add(r * GRID_SIZE + write);
+            board[r * GRID_SIZE + write] = board[idx];
+            write--;
+          }
+        }
+        while (write >= 0) {
+          const t = r * GRID_SIZE + write;
+          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          fallenIndices.add(t);
+          write--;
+        }
+      }
+    }
+    return fallenIndices;
   }
 
   function resolveMatches() {
@@ -484,26 +568,7 @@
         board[idx] = null;
       }
 
-      const fallenIndices = new Set();
-      for (let c = 0; c < GRID_SIZE; c++) {
-        let writeRow = GRID_SIZE - 1;
-        for (let r = GRID_SIZE - 1; r >= 0; r--) {
-          const idx = r * GRID_SIZE + c;
-          if (board[idx] !== null) {
-            if (writeRow !== r) {
-              fallenIndices.add(writeRow * GRID_SIZE + c);
-            }
-            board[writeRow * GRID_SIZE + c] = board[idx];
-            writeRow--;
-          }
-        }
-        while (writeRow >= 0) {
-          const targetIdx = writeRow * GRID_SIZE + c;
-          board[targetIdx] = Math.floor(Math.random() * CUBE_TYPES.length);
-          fallenIndices.add(targetIdx);
-          writeRow--;
-        }
-      }
+      const fallenIndices = applyGravityAndRefill();
 
       renderBoard();
       for (const idx of fallenIndices) {
@@ -560,6 +625,17 @@
 
     const matches = findMatches();
     if (matches.size > 0) {
+      validActions += 1;
+      if (validActions % 5 === 0) {
+        gravityDir = (gravityDir + 1) % 4;
+        cubeGridEl.classList.add("gravity-shift");
+        cubeGridEl.style.transform = `rotate(${gravityDir * 90}deg)`;
+        setTimeout(() => {
+          cubeGridEl.style.transform = "";
+          cubeGridEl.classList.remove("gravity-shift");
+        }, 450);
+        addFloatingText(state.width * 0.5, state.height * 0.28, "GRAVITY SHIFTED 90°!", "#ffd470");
+      }
       setTimeout(resolveMatches, 140);
     } else {
       // Invalid swap: flash & automatically reverse
@@ -580,6 +656,9 @@
     cubeGridEl.innerHTML = "";
     selectedIndex = null;
     isSwapping = false;
+    validActions = 0;
+    gravityDir = 0;
+    cubeGridEl.style.transform = "";
 
     for (let i = 0; i < 36; i++) {
       let typeIdx;
