@@ -8,6 +8,15 @@
   const ctx = canvas.getContext("2d");
 
   const hud = document.getElementById("hud");
+  const heatMetersEl = document.getElementById("heat-meters");
+  const barDeepRed = document.getElementById("bar-deep-red");
+  const barOrange = document.getElementById("bar-orange");
+  const barYellow = document.getElementById("bar-yellow");
+  const barWhiteHot = document.getElementById("bar-white-hot");
+  const tempDeepRed = document.getElementById("temp-deep-red");
+  const tempOrange = document.getElementById("temp-orange");
+  const tempYellow = document.getElementById("temp-yellow");
+  const tempWhiteHot = document.getElementById("temp-white-hot");
   const hudLevelName = document.getElementById("hud-level-name");
   const hudScore = document.getElementById("hud-score");
   const hudCombo = document.getElementById("hud-combo");
@@ -113,6 +122,12 @@
     charcoal: 0,
     stability: 100,
     sensorHeat: 0,
+    heatBands: {
+      deepRed: 15,
+      orange: 15,
+      yellow: 15,
+      whiteHot: 15,
+    },
     overheatedTimer: 0,
     spawnTimer: 0,
     shake: 0,
@@ -274,6 +289,17 @@
     const heat = Math.min(100, Math.max(0, Math.round(state.sensorHeat)));
     hudHeatPct.textContent = state.overheatedTimer > 0 ? "JAMMED" : `${heat}%`;
     hudHeatBar.style.width = `${heat}%`;
+
+    const hb = state.heatBands;
+    barDeepRed.style.width = `${Math.round(hb.deepRed)}%`;
+    barOrange.style.width = `${Math.round(hb.orange)}%`;
+    barYellow.style.width = `${Math.round(hb.yellow)}%`;
+    barWhiteHot.style.width = `${Math.round(hb.whiteHot)}%`;
+
+    tempDeepRed.textContent = `${Math.round(500 + (hb.deepRed / 100) * 250)}°C`;
+    tempOrange.textContent = `${Math.round(750 + (hb.orange / 100) * 300)}°C`;
+    tempYellow.textContent = `${Math.round(1050 + (hb.yellow / 100) * 250)}°C`;
+    tempWhiteHot.textContent = `${Math.round(1300 + (hb.whiteHot / 100) * 350)}°C`;
   }
 
   function resetGame() {
@@ -288,6 +314,7 @@
     state.charcoal = 0;
     state.stability = 100;
     state.sensorHeat = 0;
+    state.heatBands = { deepRed: 15, orange: 15, yellow: 15, whiteHot: 15 };
     state.overheatedTimer = 0;
     state.spawnTimer = 0.2;
     state.shake = 0;
@@ -305,6 +332,7 @@
     screenPause.classList.add("hidden");
     screenGameover.classList.add("hidden");
     hud.classList.remove("hidden");
+    heatMetersEl.classList.remove("hidden");
   }
 
   function pauseGame() {
@@ -322,6 +350,7 @@
   function endGame(reason) {
     state.mode = "gameover";
     hud.classList.add("hidden");
+    heatMetersEl.classList.add("hidden");
     screenPause.classList.add("hidden");
     screenGameover.classList.remove("hidden");
 
@@ -403,6 +432,15 @@
       state.stability = Math.min(100, state.stability + (ember.type === "plasma" ? 4 : 1.5));
       state.sensorHeat = Math.min(100, state.sensorHeat + (ember.type === "plasma" ? 16 : 9));
       sfx.harvest(ember.temp);
+      if (ember.temp < 750) {
+        state.heatBands.deepRed = Math.min(100, state.heatBands.deepRed + 24);
+      } else if (ember.temp < 1050) {
+        state.heatBands.orange = Math.min(100, state.heatBands.orange + 26);
+      } else if (ember.temp < 1300) {
+        state.heatBands.yellow = Math.min(100, state.heatBands.yellow + 28);
+      } else {
+        state.heatBands.whiteHot = Math.min(100, state.heatBands.whiteHot + 32);
+      }
       spawnBurst(ember.x, ember.y, ember.coreColor, 16);
       addFloatingText(ember.x, ember.y, `+${gained} (${ember.temp}°C)`, ember.coreColor);
     }
@@ -501,6 +539,12 @@
     } else {
       state.sensorHeat = Math.max(0, state.sensorHeat - dt * 11);
     }
+
+    // Gentle cooling of the 4 thermal band meters
+    state.heatBands.deepRed = Math.max(10, state.heatBands.deepRed - dt * 6);
+    state.heatBands.orange = Math.max(10, state.heatBands.orange - dt * 6.5);
+    state.heatBands.yellow = Math.max(10, state.heatBands.yellow - dt * 7);
+    state.heatBands.whiteHot = Math.max(10, state.heatBands.whiteHot - dt * 7.5);
 
     // Spawn embers
     state.spawnTimer -= dt;
