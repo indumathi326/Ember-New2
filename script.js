@@ -8,6 +8,8 @@
   const ctx = canvas.getContext("2d");
 
   const hud = document.getElementById("hud");
+  const cubeGridWrap = document.getElementById("cube-grid-wrap");
+  const cubeGridEl = document.getElementById("cube-grid");
   const heatMetersEl = document.getElementById("heat-meters");
   const barDeepRed = document.getElementById("bar-deep-red");
   const barOrange = document.getElementById("bar-orange");
@@ -321,7 +323,48 @@
     state.embers = [];
     state.particles = [];
     state.floatingTexts = [];
+    buildCubeGrid();
     updateHud();
+  }
+
+  const CUBE_TYPES = [
+    { name: "triangle", cls: "cube-red", band: "deepRed", temp: 620, color: "#fff0f0", svg: '<polygon points="16,4 28,26 4,26" fill="currentColor"/>' },
+    { name: "circle", cls: "cube-orange", band: "orange", temp: 900, color: "#fff4e6", svg: '<circle cx="16" cy="16" r="10" fill="currentColor"/>' },
+    { name: "square", cls: "cube-yellow", band: "yellow", temp: 1150, color: "#3a2400", svg: '<rect x="6" y="6" width="20" height="20" rx="2" fill="currentColor"/>' },
+    { name: "diamond", cls: "cube-white", band: "whiteHot", temp: 1420, color: "#3a2400", svg: '<polygon points="16,3 29,16 16,29 3,16" fill="currentColor"/>' },
+  ];
+
+  function createCubeElement(index) {
+    const type = CUBE_TYPES[Math.floor(Math.random() * CUBE_TYPES.length)];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `forge-cube ${type.cls}`;
+    btn.dataset.index = String(index);
+    btn.setAttribute("aria-label", `${type.name} cube`);
+    btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${type.color}">${type.svg}</svg>`;
+    btn.addEventListener("click", () => {
+      if (state.mode !== "playing") return;
+      sfx.init();
+      state.actions += 1;
+      state.matched += 1;
+      state.score += 50 * state.combo;
+      state.peakTemp = Math.max(state.peakTemp, type.temp);
+      state.heatBands[type.band] = Math.min(100, state.heatBands[type.band] + 18);
+      sfx.harvest(type.temp);
+      const next = CUBE_TYPES[Math.floor(Math.random() * CUBE_TYPES.length)];
+      btn.className = `forge-cube ${next.cls}`;
+      btn.setAttribute("aria-label", `${next.name} cube`);
+      btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${next.color}">${next.svg}</svg>`;
+      updateHud();
+    });
+    return btn;
+  }
+
+  function buildCubeGrid() {
+    cubeGridEl.innerHTML = "";
+    for (let i = 0; i < 36; i++) {
+      cubeGridEl.appendChild(createCubeElement(i));
+    }
   }
 
   function startGame() {
@@ -332,6 +375,7 @@
     screenPause.classList.add("hidden");
     screenGameover.classList.add("hidden");
     hud.classList.remove("hidden");
+    cubeGridWrap.classList.remove("hidden");
     heatMetersEl.classList.remove("hidden");
   }
 
@@ -350,6 +394,7 @@
   function endGame(reason) {
     state.mode = "gameover";
     hud.classList.add("hidden");
+    cubeGridWrap.classList.add("hidden");
     heatMetersEl.classList.add("hidden");
     screenPause.classList.add("hidden");
     screenGameover.classList.remove("hidden");
