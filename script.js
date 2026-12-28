@@ -394,6 +394,7 @@
     state.combo = Math.min(12, state.combo + 1);
     state.maxCombo = Math.max(state.maxCombo, state.combo);
 
+    const buttons = cubeGridEl.children;
     let maxTemp = 620;
     for (const idx of matches) {
       const type = CUBE_TYPES[board[idx]];
@@ -401,32 +402,52 @@
         maxTemp = Math.max(maxTemp, type.temp);
         state.heatBands[type.band] = Math.min(100, state.heatBands[type.band] + 12);
       }
-      board[idx] = null;
+      if (buttons[idx]) {
+        buttons[idx].classList.add("matched-glow");
+      }
     }
     state.peakTemp = Math.max(state.peakTemp, maxTemp);
     sfx.harvest(maxTemp);
+    updateHud();
 
-    // Gravity: drop cubes down and refill top
-    for (let c = 0; c < GRID_SIZE; c++) {
-      let writeRow = GRID_SIZE - 1;
-      for (let r = GRID_SIZE - 1; r >= 0; r--) {
-        const idx = r * GRID_SIZE + c;
-        if (board[idx] !== null) {
-          board[writeRow * GRID_SIZE + c] = board[idx];
+    // Wait for disappearing glow animation, then drop & generate new cubes
+    setTimeout(() => {
+      for (const idx of matches) {
+        board[idx] = null;
+      }
+
+      const fallenIndices = new Set();
+      for (let c = 0; c < GRID_SIZE; c++) {
+        let writeRow = GRID_SIZE - 1;
+        for (let r = GRID_SIZE - 1; r >= 0; r--) {
+          const idx = r * GRID_SIZE + c;
+          if (board[idx] !== null) {
+            if (writeRow !== r) {
+              fallenIndices.add(writeRow * GRID_SIZE + c);
+            }
+            board[writeRow * GRID_SIZE + c] = board[idx];
+            writeRow--;
+          }
+        }
+        while (writeRow >= 0) {
+          const targetIdx = writeRow * GRID_SIZE + c;
+          board[targetIdx] = Math.floor(Math.random() * CUBE_TYPES.length);
+          fallenIndices.add(targetIdx);
           writeRow--;
         }
       }
-      while (writeRow >= 0) {
-        board[writeRow * GRID_SIZE + c] = Math.floor(Math.random() * CUBE_TYPES.length);
-        writeRow--;
+
+      renderBoard();
+      for (const idx of fallenIndices) {
+        if (buttons[idx]) {
+          buttons[idx].classList.remove("falling");
+          void buttons[idx].offsetWidth;
+          buttons[idx].classList.add("falling");
+        }
       }
-    }
 
-    renderBoard();
-    updateHud();
-
-    // Check for cascading matches
-    setTimeout(resolveMatches, 200);
+      setTimeout(resolveMatches, 240);
+    }, 220);
   }
 
   function areAdjacent(a, b) {

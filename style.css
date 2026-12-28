@@ -758,6 +758,27 @@ h2 {
   75% { transform: translateX(4px); }
 }
 
+.forge-cube.matched-glow {
+  animation: matchPop 0.24s ease-out forwards;
+  box-shadow: 0 0 24px rgba(255, 230, 140, 0.95), 0 0 40px rgba(255, 130, 28, 0.85);
+  z-index: 3;
+}
+
+@keyframes matchPop {
+  0% { transform: scale(1); opacity: 1; filter: brightness(1.2); }
+  45% { transform: scale(1.18); opacity: 1; filter: brightness(1.7); }
+  100% { transform: scale(0.15); opacity: 0; filter: brightness(2); }
+}
+
+.forge-cube.falling {
+  animation: cubeFall 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cubeFall {
+  0% { transform: translateY(-26px) scale(0.92); opacity: 0.55; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
 .forge-cube svg {
   width: 56%;
   height: 56%;
