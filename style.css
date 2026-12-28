@@ -779,6 +779,37 @@ h2 {
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 
+/* Phase 9: Celebration Words */
+.celebration-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.6);
+  font-size: clamp(26px, 5vw, 46px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(180deg, #fff8d6 0%, #ffd166 50%, #ff7b1c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255, 115, 29, 0.85));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 15;
+  white-space: nowrap;
+}
+
+.celebration-banner.show {
+  animation: celebratePop 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes celebratePop {
+  0% { opacity: 0; transform: translate(-50%, -35%) scale(0.5); }
+  22% { opacity: 1; transform: translate(-50%, -52%) scale(1.14); }
+  70% { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -82%) scale(0.92); }
+}
+
 .forge-cube svg {
   width: 56%;
   height: 56%;

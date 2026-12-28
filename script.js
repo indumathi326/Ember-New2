@@ -10,6 +10,7 @@
   const hud = document.getElementById("hud");
   const cubeGridWrap = document.getElementById("cube-grid-wrap");
   const cubeGridEl = document.getElementById("cube-grid");
+  const celebrationBanner = document.getElementById("celebration-banner");
   const heatMetersEl = document.getElementById("heat-meters");
   const barDeepRed = document.getElementById("bar-deep-red");
   const barOrange = document.getElementById("bar-orange");
@@ -382,6 +383,28 @@
     return matched;
   }
 
+  const CELEBRATION_WORDS = [
+    "NICE!",
+    "GREAT!",
+    "SUPER!",
+    "AMAZING!",
+    "FANTASTIC!",
+    "INCREDIBLE!",
+    "UNBELIEVABLE!",
+  ];
+
+  function showCelebration(combo, matchCount) {
+    if (!celebrationBanner) return;
+    const idx = Math.min(
+      CELEBRATION_WORDS.length - 1,
+      Math.max(0, combo - 2 + (matchCount >= 4 ? 1 : 0))
+    );
+    celebrationBanner.textContent = CELEBRATION_WORDS[idx];
+    celebrationBanner.classList.remove("show");
+    void celebrationBanner.offsetWidth;
+    celebrationBanner.classList.add("show");
+  }
+
   function resolveMatches() {
     const matches = findMatches();
     if (matches.size === 0) {
@@ -408,6 +431,7 @@
     }
     state.peakTemp = Math.max(state.peakTemp, maxTemp);
     sfx.harvest(maxTemp);
+    showCelebration(state.combo, matches.size);
     updateHud();
 
     // Wait for disappearing glow animation, then drop & generate new cubes
