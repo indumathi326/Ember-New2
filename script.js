@@ -339,6 +339,7 @@
   let board = new Array(36).fill(0);
   let selectedIndex = null;
   let isSwapping = false;
+  let chainDepth = 0;
 
   function renderCubeCell(btn, typeIdx) {
     const type = CUBE_TYPES[typeIdx];
@@ -393,14 +394,18 @@
     "UNBELIEVABLE!",
   ];
 
-  function showCelebration(combo, matchCount) {
+  function showCelebration(combo, matchCount, chain) {
     if (!celebrationBanner) return;
     const idx = Math.min(
       CELEBRATION_WORDS.length - 1,
-      Math.max(0, combo - 2 + (matchCount >= 4 ? 1 : 0))
+      Math.max(0, combo - 2 + (matchCount >= 4 ? 1 : 0) + Math.max(0, chain - 1))
     );
-    celebrationBanner.textContent = CELEBRATION_WORDS[idx];
-    celebrationBanner.classList.remove("show");
+    const prefix = chain > 1 ? `CHAIN x${chain} · ` : "";
+    celebrationBanner.textContent = `${prefix}${CELEBRATION_WORDS[idx]}`;
+    celebrationBanner.classList.remove("show", "mega");
+    if (combo >= 4 || chain >= 2 || matchCount >= 4) {
+      celebrationBanner.classList.add("mega");
+    }
     void celebrationBanner.offsetWidth;
     celebrationBanner.classList.add("show");
   }
@@ -409,11 +414,18 @@
     const matches = findMatches();
     if (matches.size === 0) {
       isSwapping = false;
+      chainDepth = 0;
       return;
     }
 
+    chainDepth += 1;
     state.matched += matches.size;
-    state.score += matches.size * 50 * state.combo;
+    const baseScore = matches.size * 50 * state.combo;
+    const sizeBonus = matches.size > 3 ? (matches.size - 3) * 75 * state.combo : 0;
+    const chainBonus = chainDepth > 1 ? chainDepth * 100 * state.combo : 0;
+    const totalGained = baseScore + sizeBonus + chainBonus;
+
+    state.score += totalGained;
     state.combo = Math.min(12, state.combo + 1);
     state.maxCombo = Math.max(state.maxCombo, state.combo);
 
@@ -431,7 +443,8 @@
     }
     state.peakTemp = Math.max(state.peakTemp, maxTemp);
     sfx.harvest(maxTemp);
-    showCelebration(state.combo, matches.size);
+    showCelebration(state.combo, matches.size, chainDepth);
+    addFloatingText(state.width * 0.5, state.height * 0.36, `+${totalGained.toLocaleString()}`, "#ffd166");
     updateHud();
 
     // Wait for disappearing glow animation, then drop & generate new cubes
