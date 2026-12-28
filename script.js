@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "ember_pyrometer_best_score_v1";
+  const PROGRESS_KEY = "ember_pyrometer_progress_v1";
 
   // DOM elements
   const canvas = document.getElementById("game-canvas");
@@ -53,6 +54,7 @@
   const btnRestartPause = document.getElementById("btn-restart-pause");
   const btnRestart = document.getElementById("btn-restart");
   const btnPause = document.getElementById("btn-pause");
+  const btnPauseHome = document.getElementById("btn-pause-home");
   const btnMute = document.getElementById("btn-mute");
   const btnVent = document.getElementById("btn-vent");
   const btnOpenLevels = document.getElementById("btn-open-levels");
@@ -187,7 +189,40 @@
     bgSparks: [],
   };
 
+  const defaultProgress = { unlockedLevel: 1, completed: {} };
+  let progress = defaultProgress;
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
+    if (saved && typeof saved.unlockedLevel === "number") {
+      progress = { unlockedLevel: saved.unlockedLevel, completed: saved.completed || {} };
+    }
+  } catch (_) {}
+
+  function saveProgress() {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  }
+
+  function refreshLevelButtons() {
+    const levelNames = ["LEVEL 1 — FIRST SPARK", "LEVEL 2 — BURNING FURNACE", "LEVEL 3 — WHITE-HOT INFERNO"];
+    document.querySelectorAll(".level-select-btn").forEach((btn) => {
+      const lvl = Number(btn.dataset.level || 1);
+      const isUnlocked = lvl <= progress.unlockedLevel;
+      const compScore = progress.completed[lvl];
+      btn.disabled = !isUnlocked;
+      btn.style.opacity = isUnlocked ? "1" : "0.45";
+      btn.style.cursor = isUnlocked ? "pointer" : "not-allowed";
+      if (!isUnlocked) {
+        btn.textContent = `🔒 ${levelNames[lvl - 1]}`;
+      } else if (compScore !== undefined) {
+        btn.textContent = `✓ ${levelNames[lvl - 1]} · COMPLETED (${compScore.toLocaleString()} pts)`;
+      } else {
+        btn.textContent = levelNames[lvl - 1];
+      }
+    });
+  }
+
   startBestScore.textContent = state.bestScore.toLocaleString();
+  refreshLevelButtons();
 
   // Resize handling with DPR
   function resize() {
@@ -316,7 +351,7 @@
 
   function updateHud() {
     const levelName = LEVEL_NAMES[Math.min(LEVEL_NAMES.length - 1, state.wave - 1)];
-    hudLevelName.textContent = levelName;
+    hudLevelName.textContent = `LEVEL ${state.wave} · ${levelName}`;
     hudScore.textContent = state.score.toLocaleString();
     hudCombo.textContent = `x${state.combo}`;
     hudWave.textContent = String(state.wave);
@@ -912,6 +947,14 @@
 
   function showVictory() {
     state.mode = "victory";
+    const prevBest = progress.completed[state.wave] || 0;
+    progress.completed[state.wave] = Math.max(prevBest, state.score);
+    if (state.wave >= progress.unlockedLevel && state.wave < 3) {
+      progress.unlockedLevel = state.wave + 1;
+    }
+    saveProgress();
+    refreshLevelButtons();
+
     hud.classList.add("hidden");
     cubeGridWrap.classList.add("hidden");
     heatMetersEl.classList.add("hidden");
@@ -919,7 +962,8 @@
     victoryScore.textContent = state.score.toLocaleString();
     victoryCombo.textContent = `x${state.maxCombo}`;
     const levelName = LEVEL_NAMES[Math.min(LEVEL_NAMES.length - 1, state.wave - 1)];
-    victoryText.textContent = `${levelName} objectives completed!`;
+    victoryText.textContent = `Level ${state.wave}: ${levelName} completed!`;
+    btnNextLevel.style.display = state.wave < 3 ? "inline-block" : "none";
   }
 
   function pauseGame() {
@@ -952,7 +996,40 @@
     finalPeakTemp.textContent = `${state.peakTemp.toLocaleString()}°C`;
     finalCombo.textContent = `x${state.maxCombo}`;
     gameoverReason.textContent = reason;
-    startBestScore.textContent = state.bestScore.toLocaleString();
+    const defaultProgress = { unlockedLevel: 1, completed: {} };
+  let progress = defaultProgress;
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
+    if (saved && typeof saved.unlockedLevel === "number") {
+      progress = { unlockedLevel: saved.unlockedLevel, completed: saved.completed || {} };
+    }
+  } catch (_) {}
+
+  function saveProgress() {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+  }
+
+  function refreshLevelButtons() {
+    const levelNames = ["LEVEL 1 — FIRST SPARK", "LEVEL 2 — BURNING FURNACE", "LEVEL 3 — WHITE-HOT INFERNO"];
+    document.querySelectorAll(".level-select-btn").forEach((btn) => {
+      const lvl = Number(btn.dataset.level || 1);
+      const isUnlocked = lvl <= progress.unlockedLevel;
+      const compScore = progress.completed[lvl];
+      btn.disabled = !isUnlocked;
+      btn.style.opacity = isUnlocked ? "1" : "0.45";
+      btn.style.cursor = isUnlocked ? "pointer" : "not-allowed";
+      if (!isUnlocked) {
+        btn.textContent = `🔒 ${levelNames[lvl - 1]}`;
+      } else if (compScore !== undefined) {
+        btn.textContent = `✓ ${levelNames[lvl - 1]} · COMPLETED (${compScore.toLocaleString()} pts)`;
+      } else {
+        btn.textContent = levelNames[lvl - 1];
+      }
+    });
+  }
+
+  startBestScore.textContent = state.bestScore.toLocaleString();
+  refreshLevelButtons();
   }
 
   function ventSensor() {
@@ -1108,8 +1185,17 @@
   });
 
   btnOpenLevels.addEventListener("click", () => {
+    refreshLevelButtons();
     screenStart.classList.add("hidden");
     screenLevels.classList.remove("hidden");
+  });
+  btnPauseHome.addEventListener("click", () => {
+    state.mode = "start";
+    screenPause.classList.add("hidden");
+    hud.classList.add("hidden");
+    cubeGridWrap.classList.add("hidden");
+    heatMetersEl.classList.add("hidden");
+    screenStart.classList.remove("hidden");
   });
   btnCloseLevels.addEventListener("click", () => {
     screenLevels.classList.add("hidden");
