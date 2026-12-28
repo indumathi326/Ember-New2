@@ -963,7 +963,12 @@
     victoryCombo.textContent = `x${state.maxCombo}`;
     const levelName = LEVEL_NAMES[Math.min(LEVEL_NAMES.length - 1, state.wave - 1)];
     victoryText.textContent = `Level ${state.wave}: ${levelName} completed!`;
-    btnNextLevel.style.display = state.wave < 3 ? "inline-block" : "none";
+    if (state.wave < 3) {
+      btnNextLevel.style.display = "inline-block";
+      btnNextLevel.textContent = `NEXT LEVEL: LEVEL ${state.wave + 1}`;
+    } else {
+      btnNextLevel.style.display = "none";
+    }
   }
 
   function pauseGame() {
@@ -1247,7 +1252,6 @@
     if (state.mode !== "playing") return;
 
     state.elapsed += dt;
-    state.wave = 1 + Math.floor(state.elapsed / 22);
 
     if (state.shake > 0) {
       state.shake = Math.max(0, state.shake - dt * 28);
