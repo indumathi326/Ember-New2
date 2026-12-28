@@ -209,6 +209,94 @@
         </div>
 
         <button id="btn-start" class="primary-btn" type="button">IGNITE PYROMETER</button>
+        <div class="btn-row" style="margin-top: 12px; flex-wrap: wrap;">
+          <button id="btn-open-levels" class="secondary-btn" type="button">LEVELS</button>
+          <button id="btn-open-instructions" class="secondary-btn" type="button">HOW TO PLAY</button>
+          <button id="btn-open-settings" class="secondary-btn" type="button">SETTINGS</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instructions Overlay -->
+    <section id="screen-instructions" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">FORGE MANUAL</div>
+        <h2>HOW TO PLAY</h2>
+        <p class="subtitle">
+          Swap adjacent cubes in the 6×6 forge grid to match 3 or more identical symbols.
+          Every 5th valid match rotates gravity 90° clockwise!
+        </p>
+        <div class="legend-grid">
+          <div class="legend-item">
+            <span class="dot ember-hot"></span>
+            <div><strong>4-Match = Bomb Cube</strong><small>Clears a 3×3 blast area</small></div>
+          </div>
+          <div class="legend-item">
+            <span class="dot ember-plasma"></span>
+            <div><strong>5-Match = Lightning</strong><small>Clears all cubes of one colour</small></div>
+          </div>
+          <div class="legend-item">
+            <span class="dot ember-slag"></span>
+            <div><strong>Charcoal Obstacles</strong><small>Match adjacent cubes to crack</small></div>
+          </div>
+          <div class="legend-item">
+            <span class="dot ember-warm"></span>
+            <div><strong>4 Heat Meters</strong><small>Keep Deep Red to White-hot lit</small></div>
+          </div>
+        </div>
+        <button id="btn-close-instructions" class="primary-btn" type="button">BACK TO HOME</button>
+      </div>
+    </section>
+
+    <!-- Level Selection Overlay -->
+    <section id="screen-levels" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">SELECT CHAMBER</div>
+        <h2>LEVEL SELECTION</h2>
+        <p class="subtitle">Choose your starting forge chamber.</p>
+        <div class="btn-row" style="flex-direction: column; gap: 10px; margin-bottom: 18px;">
+          <button class="primary-btn level-select-btn" data-level="1" type="button">LEVEL 1 — FIRST SPARK (15 Matches)</button>
+          <button class="secondary-btn level-select-btn" data-level="2" type="button">LEVEL 2 — BURNING FURNACE (30 Matches)</button>
+          <button class="secondary-btn level-select-btn" data-level="3" type="button">LEVEL 3 — WHITE-HOT INFERNO (45 Matches)</button>
+        </div>
+        <button id="btn-close-levels" class="secondary-btn" type="button">BACK</button>
+      </div>
+    </section>
+
+    <!-- Settings Overlay -->
+    <section id="screen-settings" class="overlay hidden">
+      <div class="panel compact">
+        <div class="badge">AUDIO &amp; FORGE</div>
+        <h2>SETTINGS</h2>
+        <p class="subtitle">Configure forge audio channels.</p>
+        <div class="btn-row" style="flex-direction: column; gap: 10px; margin-bottom: 18px;">
+          <button id="btn-toggle-music" class="secondary-btn" type="button">BACKGROUND MUSIC: ON</button>
+          <button id="btn-toggle-sfx" class="secondary-btn" type="button">SOUND EFFECTS: ON</button>
+        </div>
+        <button id="btn-close-settings" class="primary-btn" type="button">DONE</button>
+      </div>
+    </section>
+
+    <!-- Victory Overlay -->
+    <section id="screen-victory" class="overlay hidden">
+      <div class="panel compact">
+        <div class="badge">CHAMBER MASTERED</div>
+        <h2>VICTORY!</h2>
+        <p id="victory-text" class="subtitle">You completed the forge chamber objectives!</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="hud-label">SCORE</span>
+            <strong id="victory-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">MAX COMBO</span>
+            <strong id="victory-combo">x1</strong>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-level" class="primary-btn" type="button">NEXT LEVEL</button>
+          <button id="btn-victory-home" class="secondary-btn" type="button">HOME</button>
+        </div>
       </div>
     </section>
 

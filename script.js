@@ -34,6 +34,10 @@
   const hudHeatBar = document.getElementById("hud-heat-bar");
 
   const screenStart = document.getElementById("screen-start");
+  const screenInstructions = document.getElementById("screen-instructions");
+  const screenLevels = document.getElementById("screen-levels");
+  const screenSettings = document.getElementById("screen-settings");
+  const screenVictory = document.getElementById("screen-victory");
   const screenPause = document.getElementById("screen-pause");
   const screenGameover = document.getElementById("screen-gameover");
 
@@ -51,12 +55,27 @@
   const btnPause = document.getElementById("btn-pause");
   const btnMute = document.getElementById("btn-mute");
   const btnVent = document.getElementById("btn-vent");
+  const btnOpenLevels = document.getElementById("btn-open-levels");
+  const btnCloseLevels = document.getElementById("btn-close-levels");
+  const btnOpenInstructions = document.getElementById("btn-open-instructions");
+  const btnCloseInstructions = document.getElementById("btn-close-instructions");
+  const btnOpenSettings = document.getElementById("btn-open-settings");
+  const btnCloseSettings = document.getElementById("btn-close-settings");
+  const btnToggleMusic = document.getElementById("btn-toggle-music");
+  const btnToggleSfx = document.getElementById("btn-toggle-sfx");
+  const btnNextLevel = document.getElementById("btn-next-level");
+  const btnVictoryHome = document.getElementById("btn-victory-home");
+  const victoryScore = document.getElementById("victory-score");
+  const victoryCombo = document.getElementById("victory-combo");
+  const victoryText = document.getElementById("victory-text");
 
   // Web Audio synthesizer (no external assets required)
   class SoundEngine {
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.musicEnabled = true;
+      this.musicTimer = null;
     }
 
     init() {
@@ -66,6 +85,28 @@
       }
       if (this.ctx && this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
+      }
+      if (this.musicEnabled && !this.musicTimer) {
+        this.startMusic();
+      }
+    }
+
+    startMusic() {
+      if (this.musicTimer || !this.ctx || !this.musicEnabled) return;
+      const notes = [110, 146.83, 164.81, 220, 164.81, 146.83];
+      let step = 0;
+      this.musicTimer = setInterval(() => {
+        if (!this.musicEnabled || this.muted || state.mode !== "playing") return;
+        const freq = notes[step % notes.length];
+        step++;
+        this.playTone(freq, 0.55, "sine", 0.025);
+      }, 650);
+    }
+
+    stopMusic() {
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
       }
     }
 
@@ -847,16 +888,34 @@
     renderBoard();
   }
 
-  function startGame() {
+  function startGame(startLevel = 1) {
     sfx.init();
     resetGame();
+    state.wave = startLevel;
     state.mode = "playing";
     screenStart.classList.add("hidden");
+    screenInstructions.classList.add("hidden");
+    screenLevels.classList.add("hidden");
+    screenSettings.classList.add("hidden");
+    screenVictory.classList.add("hidden");
     screenPause.classList.add("hidden");
     screenGameover.classList.add("hidden");
     hud.classList.remove("hidden");
     cubeGridWrap.classList.remove("hidden");
     heatMetersEl.classList.remove("hidden");
+    updateHud();
+  }
+
+  function showVictory() {
+    state.mode = "victory";
+    hud.classList.add("hidden");
+    cubeGridWrap.classList.add("hidden");
+    heatMetersEl.classList.add("hidden");
+    screenVictory.classList.remove("hidden");
+    victoryScore.textContent = state.score.toLocaleString();
+    victoryCombo.textContent = `x${state.maxCombo}`;
+    const levelName = LEVEL_NAMES[Math.min(LEVEL_NAMES.length - 1, state.wave - 1)];
+    victoryText.textContent = `${levelName} objectives completed!`;
   }
 
   function pauseGame() {
@@ -1024,16 +1083,65 @@
     btnMute.textContent = sfx.muted ? "🔇" : "🔊";
   }
 
-  btnStart.addEventListener("click", startGame);
+  btnStart.addEventListener("click", () => startGame(1));
   btnResume.addEventListener("click", resumeGame);
-  btnRestartPause.addEventListener("click", startGame);
-  btnRestart.addEventListener("click", startGame);
+  btnRestartPause.addEventListener("click", () => startGame(state.wave));
+  btnRestart.addEventListener("click", () => startGame(1));
   btnPause.addEventListener("click", () => {
     if (state.mode === "playing") pauseGame();
     else if (state.mode === "paused") resumeGame();
   });
   btnMute.addEventListener("click", toggleMute);
   btnVent.addEventListener("click", ventSensor);
+
+  btnOpenInstructions.addEventListener("click", () => {
+    screenStart.classList.add("hidden");
+    screenInstructions.classList.remove("hidden");
+  });
+  btnCloseInstructions.addEventListener("click", () => {
+    screenInstructions.classList.add("hidden");
+    screenStart.classList.remove("hidden");
+  });
+
+  btnOpenLevels.addEventListener("click", () => {
+    screenStart.classList.add("hidden");
+    screenLevels.classList.remove("hidden");
+  });
+  btnCloseLevels.addEventListener("click", () => {
+    screenLevels.classList.add("hidden");
+    screenStart.classList.remove("hidden");
+  });
+  document.querySelectorAll(".level-select-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const lvl = Number(btn.dataset.level || 1);
+      startGame(lvl);
+    });
+  });
+
+  btnOpenSettings.addEventListener("click", () => {
+    screenStart.classList.add("hidden");
+    screenSettings.classList.remove("hidden");
+  });
+  btnCloseSettings.addEventListener("click", () => {
+    screenSettings.classList.add("hidden");
+    screenStart.classList.remove("hidden");
+  });
+  btnToggleMusic.addEventListener("click", () => {
+    sfx.musicEnabled = !sfx.musicEnabled;
+    btnToggleMusic.textContent = `BACKGROUND MUSIC: ${sfx.musicEnabled ? "ON" : "OFF"}`;
+  });
+  btnToggleSfx.addEventListener("click", () => {
+    toggleMute();
+    btnToggleSfx.textContent = `SOUND EFFECTS: ${sfx.muted ? "OFF" : "ON"}`;
+  });
+
+  btnNextLevel.addEventListener("click", () => {
+    startGame(state.wave + 1);
+  });
+  btnVictoryHome.addEventListener("click", () => {
+    screenVictory.classList.add("hidden");
+    screenStart.classList.remove("hidden");
+  });
 
   // Main update loop
   function update(dt) {
