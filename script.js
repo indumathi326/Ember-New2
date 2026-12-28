@@ -265,7 +265,7 @@
   }
 
   const LEVEL_NAMES = [
-    "Apprentice Hearth",
+    "First Spark",
     "Bellows Forge",
     "Crucible Anvil",
     "Dragonfire Kiln",
@@ -282,9 +282,9 @@
     hudActions.textContent = state.actions.toLocaleString();
     const shiftSec = Math.max(1, Math.ceil(22 - (state.elapsed % 22)));
     hudShift.textContent = `${shiftSec}s`;
-    hudMatched.textContent = state.matched.toLocaleString();
-    const charcoalTarget = 4 + state.wave * 2;
-    hudCharcoal.textContent = `${state.charcoal} / ${charcoalTarget}`;
+    hudMatched.textContent = state.wave === 1 ? `${state.matched} / 15` : state.matched.toLocaleString();
+    const charcoalTarget = state.wave === 1 ? 0 : 4 + state.wave * 2;
+    hudCharcoal.textContent = state.wave === 1 ? "0 / 0" : `${state.charcoal} / ${charcoalTarget}`;
 
     const stab = Math.max(0, Math.round(state.stability));
     hudStabilityPct.textContent = `${stab}%`;
@@ -427,7 +427,11 @@
   }
 
   function randomTileType() {
-    // ~10% chance to spawn a special Charcoal obstacle
+    // Level 1 (First Spark): no active charcoal obstacles
+    if (state.wave === 1) {
+      return Math.floor(Math.random() * CUBE_TYPES.length);
+    }
+    // ~10% chance to spawn a special Charcoal obstacle in later levels
     return Math.random() < 0.1 ? 4 : Math.floor(Math.random() * CUBE_TYPES.length);
   }
 
