@@ -198,6 +198,24 @@ body {
   text-shadow: 0 0 12px rgba(255, 195, 75, 0.48);
 }
 
+.hud-dashboard {
+  gap: 8px;
+}
+
+.dash-card {
+  min-width: 74px;
+  border-color: rgba(255, 140, 36, 0.72);
+  box-shadow:
+    0 0 16px rgba(255, 115, 29, 0.28),
+    inset 0 0 12px rgba(255, 115, 29, 0.12);
+}
+
+.dash-value {
+  font-size: 18px;
+  color: var(--text-gold-bright);
+  text-shadow: 0 0 12px rgba(255, 180, 60, 0.55);
+}
+
 .hud-center {
   flex: 1;
   max-width: 450px;

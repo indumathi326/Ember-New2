@@ -12,6 +12,10 @@
   const hudScore = document.getElementById("hud-score");
   const hudCombo = document.getElementById("hud-combo");
   const hudWave = document.getElementById("hud-wave");
+  const hudActions = document.getElementById("hud-actions");
+  const hudShift = document.getElementById("hud-shift");
+  const hudMatched = document.getElementById("hud-matched");
+  const hudCharcoal = document.getElementById("hud-charcoal");
   const hudStabilityPct = document.getElementById("hud-stability-pct");
   const hudStabilityBar = document.getElementById("hud-stability-bar");
   const hudHeatPct = document.getElementById("hud-heat-pct");
@@ -104,6 +108,9 @@
     peakTemp: 0,
     wave: 1,
     elapsed: 0,
+    actions: 0,
+    matched: 0,
+    charcoal: 0,
     stability: 100,
     sensorHeat: 0,
     overheatedTimer: 0,
@@ -254,6 +261,11 @@
     hudScore.textContent = state.score.toLocaleString();
     hudCombo.textContent = `x${state.combo}`;
     hudWave.textContent = String(state.wave);
+    hudActions.textContent = state.actions.toLocaleString();
+    const shiftSec = Math.max(1, Math.ceil(22 - (state.elapsed % 22)));
+    hudShift.textContent = `${shiftSec}s`;
+    hudMatched.textContent = state.matched.toLocaleString();
+    hudCharcoal.textContent = state.charcoal.toLocaleString();
 
     const stab = Math.max(0, Math.round(state.stability));
     hudStabilityPct.textContent = `${stab}%`;
@@ -271,6 +283,9 @@
     state.peakTemp = 0;
     state.wave = 1;
     state.elapsed = 0;
+    state.actions = 0;
+    state.matched = 0;
+    state.charcoal = 0;
     state.stability = 100;
     state.sensorHeat = 0;
     state.overheatedTimer = 0;
@@ -326,6 +341,7 @@
   function ventSensor() {
     if (state.mode !== "playing") return;
     if (state.sensorHeat <= 2 && state.overheatedTimer <= 0) return;
+    state.actions += 1;
     state.sensorHeat = Math.max(0, state.sensorHeat - 48);
     state.overheatedTimer = 0;
     sfx.vent();
@@ -340,6 +356,8 @@
       addFloatingText(x, y - 20, "SENSOR JAMMED!", "#ff4757");
       return;
     }
+
+    state.actions += 1;
 
     // Find closest ember within generous pyrometer reticle radius
     let targetIdx = -1;
@@ -367,6 +385,7 @@
     state.embers.splice(targetIdx, 1);
 
     if (ember.type === "slag") {
+      state.charcoal += 1;
       state.combo = 1;
       state.stability = Math.max(0, state.stability - 14);
       state.sensorHeat = Math.min(100, state.sensorHeat + 24);
@@ -377,6 +396,7 @@
     } else {
       const gained = ember.points * state.combo;
       state.score += gained;
+      state.matched += 1;
       state.combo = Math.min(12, state.combo + 1);
       state.maxCombo = Math.max(state.maxCombo, state.combo);
       state.peakTemp = Math.max(state.peakTemp, ember.temp);
