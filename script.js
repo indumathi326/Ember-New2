@@ -431,14 +431,45 @@
 
     const buttons = cubeGridEl.children;
     let maxTemp = 620;
+    const heatedBands = new Set();
     for (const idx of matches) {
       const type = CUBE_TYPES[board[idx]];
       if (type) {
         maxTemp = Math.max(maxTemp, type.temp);
-        state.heatBands[type.band] = Math.min(100, state.heatBands[type.band] + 12);
+        const primaryGain = 14 + (chainDepth - 1) * 4;
+        state.heatBands[type.band] = Math.min(100, state.heatBands[type.band] + primaryGain);
+        heatedBands.add(type.band);
+
+        // Radiant kiln heat transfer across neighboring thermal bands
+        if (type.band === "whiteHot") {
+          state.heatBands.yellow = Math.min(100, state.heatBands.yellow + 6);
+          state.heatBands.orange = Math.min(100, state.heatBands.orange + 3);
+        } else if (type.band === "yellow") {
+          state.heatBands.orange = Math.min(100, state.heatBands.orange + 5);
+          state.heatBands.whiteHot = Math.min(100, state.heatBands.whiteHot + 3);
+        } else if (type.band === "orange") {
+          state.heatBands.deepRed = Math.min(100, state.heatBands.deepRed + 4);
+          state.heatBands.yellow = Math.min(100, state.heatBands.yellow + 3);
+        } else if (type.band === "deepRed") {
+          state.heatBands.orange = Math.min(100, state.heatBands.orange + 4);
+        }
       }
       if (buttons[idx]) {
         buttons[idx].classList.add("matched-glow");
+      }
+    }
+
+    const bandCardMap = {
+      deepRed: ".band-red",
+      orange: ".band-orange",
+      yellow: ".band-yellow",
+      whiteHot: ".band-white",
+    };
+    for (const band of heatedBands) {
+      const card = heatMetersEl.querySelector(bandCardMap[band]);
+      if (card) {
+        card.classList.add("heating");
+        setTimeout(() => card.classList.remove("heating"), 320);
       }
     }
     state.peakTemp = Math.max(state.peakTemp, maxTemp);
