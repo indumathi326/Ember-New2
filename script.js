@@ -1,0 +1,685 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "ember_pyrometer_best_score_v1";
+
+  // DOM elements
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const hud = document.getElementById("hud");
+  const hudScore = document.getElementById("hud-score");
+  const hudCombo = document.getElementById("hud-combo");
+  const hudWave = document.getElementById("hud-wave");
+  const hudStabilityPct = document.getElementById("hud-stability-pct");
+  const hudStabilityBar = document.getElementById("hud-stability-bar");
+  const hudHeatPct = document.getElementById("hud-heat-pct");
+  const hudHeatBar = document.getElementById("hud-heat-bar");
+
+  const screenStart = document.getElementById("screen-start");
+  const screenPause = document.getElementById("screen-pause");
+  const screenGameover = document.getElementById("screen-gameover");
+
+  const startBestScore = document.getElementById("start-best-score");
+  const finalScore = document.getElementById("final-score");
+  const finalBest = document.getElementById("final-best");
+  const finalPeakTemp = document.getElementById("final-peak-temp");
+  const finalCombo = document.getElementById("final-combo");
+  const gameoverReason = document.getElementById("gameover-reason");
+
+  const btnStart = document.getElementById("btn-start");
+  const btnResume = document.getElementById("btn-resume");
+  const btnRestartPause = document.getElementById("btn-restart-pause");
+  const btnRestart = document.getElementById("btn-restart");
+  const btnPause = document.getElementById("btn-pause");
+  const btnMute = document.getElementById("btn-mute");
+  const btnVent = document.getElementById("btn-vent");
+
+  // Web Audio synthesizer (no external assets required)
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+    }
+
+    playTone(freq, duration, type = "sine", gainVal = 0.08, slideTo = null) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    harvest(temp) {
+      const base = 320 + Math.min(900, (temp - 400) * 0.6);
+      this.playTone(base, 0.14, "triangle", 0.1, base * 1.45);
+    }
+
+    slagHit() {
+      this.playTone(150, 0.22, "sawtooth", 0.12, 70);
+    }
+
+    vent() {
+      this.playTone(420, 0.28, "sine", 0.09, 140);
+    }
+
+    overheat() {
+      this.playTone(220, 0.35, "square", 0.08, 110);
+    }
+  }
+
+  const sfx = new SoundEngine();
+
+  // Game state
+  const state = {
+    mode: "start", // 'start' | 'playing' | 'paused' | 'gameover'
+    width: 0,
+    height: 0,
+    dpr: 1,
+    score: 0,
+    bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
+    combo: 1,
+    maxCombo: 1,
+    peakTemp: 0,
+    wave: 1,
+    elapsed: 0,
+    stability: 100,
+    sensorHeat: 0,
+    overheatedTimer: 0,
+    spawnTimer: 0,
+    shake: 0,
+    pointer: {
+      x: 0,
+      y: 0,
+      active: false,
+      hoveredEmber: null,
+    },
+    embers: [],
+    particles: [],
+    floatingTexts: [],
+    bgSparks: [],
+  };
+
+  startBestScore.textContent = state.bestScore.toLocaleString();
+
+  // Resize handling with DPR
+  function resize() {
+    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    state.width = window.innerWidth;
+    state.height = window.innerHeight;
+    canvas.width = Math.floor(state.width * state.dpr);
+    canvas.height = Math.floor(state.height * state.dpr);
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+    if (!state.pointer.active) {
+      state.pointer.x = state.width * 0.5;
+      state.pointer.y = state.height * 0.5;
+    }
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // Background ambient furnace sparks
+  function initBgSparks() {
+    state.bgSparks = [];
+    for (let i = 0; i < 45; i++) {
+      state.bgSparks.push({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        r: 0.8 + Math.random() * 1.8,
+        vy: 15 + Math.random() * 35,
+        alpha: 0.15 + Math.random() * 0.35,
+      });
+    }
+  }
+  initBgSparks();
+
+  // Ember factory
+  function spawnEmber() {
+    const roll = Math.random();
+    const waveBoost = Math.min(0.2, (state.wave - 1) * 0.025);
+    let type = "warm";
+    let temp = 520 + Math.random() * 330;
+    let radius = 18 + Math.random() * 8;
+    let points = 100;
+    let speed = 70 + Math.random() * 45 + state.wave * 6;
+    let color = "#ff6b2b";
+    let coreColor = "#ffb703";
+
+    if (roll < 0.16 + waveBoost * 0.4) {
+      type = "slag";
+      temp = 180 + Math.random() * 90;
+      radius = 17 + Math.random() * 7;
+      points = 0;
+      speed = 65 + Math.random() * 40 + state.wave * 4;
+      color = "#4b4453";
+      coreColor = "#756c80";
+    } else if (roll > 0.84 - waveBoost * 0.5) {
+      type = "plasma";
+      temp = 1320 + Math.random() * 280;
+      radius = 15 + Math.random() * 5;
+      points = 500;
+      speed = 115 + Math.random() * 55 + state.wave * 8;
+      color = "#ffd166";
+      coreColor = "#fffdf2";
+    } else if (roll > 0.55) {
+      type = "hot";
+      temp = 900 + Math.random() * 350;
+      radius = 16 + Math.random() * 7;
+      points = 250;
+      speed = 90 + Math.random() * 45 + state.wave * 7;
+      color = "#ff9f1c";
+      coreColor = "#ffe699";
+    }
+
+    const margin = Math.max(40, radius + 20);
+    state.embers.push({
+      x: margin + Math.random() * Math.max(40, state.width - margin * 2),
+      y: state.height + radius + 10,
+      vx: (Math.random() - 0.5) * 32,
+      vy: -speed,
+      swayPhase: Math.random() * Math.PI * 2,
+      swayAmp: 14 + Math.random() * 22,
+      radius,
+      type,
+      temp: Math.round(temp),
+      points,
+      color,
+      coreColor,
+      pulse: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function spawnBurst(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 60 + Math.random() * 180;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        r: 2 + Math.random() * 3,
+        color,
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color) {
+    state.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 0.9,
+      maxLife: 0.9,
+    });
+  }
+
+  function updateHud() {
+    hudScore.textContent = state.score.toLocaleString();
+    hudCombo.textContent = `x${state.combo}`;
+    hudWave.textContent = String(state.wave);
+
+    const stab = Math.max(0, Math.round(state.stability));
+    hudStabilityPct.textContent = `${stab}%`;
+    hudStabilityBar.style.width = `${stab}%`;
+
+    const heat = Math.min(100, Math.max(0, Math.round(state.sensorHeat)));
+    hudHeatPct.textContent = state.overheatedTimer > 0 ? "JAMMED" : `${heat}%`;
+    hudHeatBar.style.width = `${heat}%`;
+  }
+
+  function resetGame() {
+    state.score = 0;
+    state.combo = 1;
+    state.maxCombo = 1;
+    state.peakTemp = 0;
+    state.wave = 1;
+    state.elapsed = 0;
+    state.stability = 100;
+    state.sensorHeat = 0;
+    state.overheatedTimer = 0;
+    state.spawnTimer = 0.2;
+    state.shake = 0;
+    state.embers = [];
+    state.particles = [];
+    state.floatingTexts = [];
+    updateHud();
+  }
+
+  function startGame() {
+    sfx.init();
+    resetGame();
+    state.mode = "playing";
+    screenStart.classList.add("hidden");
+    screenPause.classList.add("hidden");
+    screenGameover.classList.add("hidden");
+    hud.classList.remove("hidden");
+  }
+
+  function pauseGame() {
+    if (state.mode !== "playing") return;
+    state.mode = "paused";
+    screenPause.classList.remove("hidden");
+  }
+
+  function resumeGame() {
+    if (state.mode !== "paused") return;
+    state.mode = "playing";
+    screenPause.classList.add("hidden");
+  }
+
+  function endGame(reason) {
+    state.mode = "gameover";
+    hud.classList.add("hidden");
+    screenPause.classList.add("hidden");
+    screenGameover.classList.remove("hidden");
+
+    if (state.score > state.bestScore) {
+      state.bestScore = state.score;
+      localStorage.setItem(STORAGE_KEY, String(state.bestScore));
+    }
+
+    finalScore.textContent = state.score.toLocaleString();
+    finalBest.textContent = state.bestScore.toLocaleString();
+    finalPeakTemp.textContent = `${state.peakTemp.toLocaleString()}°C`;
+    finalCombo.textContent = `x${state.maxCombo}`;
+    gameoverReason.textContent = reason;
+    startBestScore.textContent = state.bestScore.toLocaleString();
+  }
+
+  function ventSensor() {
+    if (state.mode !== "playing") return;
+    if (state.sensorHeat <= 2 && state.overheatedTimer <= 0) return;
+    state.sensorHeat = Math.max(0, state.sensorHeat - 48);
+    state.overheatedTimer = 0;
+    sfx.vent();
+    spawnBurst(state.pointer.x, state.pointer.y, "#74c0fc", 12);
+    addFloatingText(state.pointer.x, state.pointer.y - 24, "VENTED", "#74c0fc");
+    updateHud();
+  }
+
+  function harvestAt(x, y) {
+    if (state.mode !== "playing") return;
+    if (state.overheatedTimer > 0) {
+      addFloatingText(x, y - 20, "SENSOR JAMMED!", "#ff4757");
+      return;
+    }
+
+    // Find closest ember within generous pyrometer reticle radius
+    let targetIdx = -1;
+    let bestDist = Infinity;
+    for (let i = state.embers.length - 1; i >= 0; i--) {
+      const e = state.embers[i];
+      const dx = e.x - x;
+      const dy = e.y - y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= e.radius + 22 && dist < bestDist) {
+        bestDist = dist;
+        targetIdx = i;
+      }
+    }
+
+    if (targetIdx === -1) {
+      // Missed shot slightly heats sensor and resets combo
+      state.sensorHeat = Math.min(100, state.sensorHeat + 6);
+      state.combo = 1;
+      updateHud();
+      return;
+    }
+
+    const ember = state.embers[targetIdx];
+    state.embers.splice(targetIdx, 1);
+
+    if (ember.type === "slag") {
+      state.combo = 1;
+      state.stability = Math.max(0, state.stability - 14);
+      state.sensorHeat = Math.min(100, state.sensorHeat + 24);
+      state.shake = 10;
+      sfx.slagHit();
+      spawnBurst(ember.x, ember.y, "#8a8191", 14);
+      addFloatingText(ember.x, ember.y, "SLAG! -14%", "#ff6b6b");
+    } else {
+      const gained = ember.points * state.combo;
+      state.score += gained;
+      state.combo = Math.min(12, state.combo + 1);
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+      state.peakTemp = Math.max(state.peakTemp, ember.temp);
+      state.stability = Math.min(100, state.stability + (ember.type === "plasma" ? 4 : 1.5));
+      state.sensorHeat = Math.min(100, state.sensorHeat + (ember.type === "plasma" ? 16 : 9));
+      sfx.harvest(ember.temp);
+      spawnBurst(ember.x, ember.y, ember.coreColor, 16);
+      addFloatingText(ember.x, ember.y, `+${gained} (${ember.temp}°C)`, ember.coreColor);
+    }
+
+    if (state.sensorHeat >= 100) {
+      state.overheatedTimer = 2.2;
+      state.shake = 8;
+      sfx.overheat();
+      addFloatingText(state.pointer.x, state.pointer.y - 30, "OVERHEAT! PRESS SPACE", "#ff4757");
+    }
+
+    if (state.stability <= 0) {
+      endGame("Furnace stability collapsed from thermal shock.");
+      return;
+    }
+
+    updateHud();
+  }
+
+  // Input listeners
+  canvas.addEventListener("pointermove", (e) => {
+    state.pointer.x = e.clientX;
+    state.pointer.y = e.clientY;
+    state.pointer.active = true;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    sfx.init();
+    state.pointer.x = e.clientX;
+    state.pointer.y = e.clientY;
+    state.pointer.active = true;
+
+    if (e.button === 2) {
+      ventSensor();
+      return;
+    }
+    harvestAt(e.clientX, e.clientY);
+  });
+
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") {
+      e.preventDefault();
+      ventSensor();
+    } else if (e.key === "p" || e.key === "P" || e.key === "Escape") {
+      if (state.mode === "playing") pauseGame();
+      else if (state.mode === "paused") resumeGame();
+    } else if (e.key === "m" || e.key === "M") {
+      toggleMute();
+    }
+  });
+
+  function toggleMute() {
+    sfx.muted = !sfx.muted;
+    btnMute.textContent = sfx.muted ? "🔇" : "🔊";
+  }
+
+  btnStart.addEventListener("click", startGame);
+  btnResume.addEventListener("click", resumeGame);
+  btnRestartPause.addEventListener("click", startGame);
+  btnRestart.addEventListener("click", startGame);
+  btnPause.addEventListener("click", () => {
+    if (state.mode === "playing") pauseGame();
+    else if (state.mode === "paused") resumeGame();
+  });
+  btnMute.addEventListener("click", toggleMute);
+  btnVent.addEventListener("click", ventSensor);
+
+  // Main update loop
+  function update(dt) {
+    // Always animate background sparks
+    for (const s of state.bgSparks) {
+      s.y -= s.vy * dt;
+      if (s.y < -10) {
+        s.y = state.height + 10;
+        s.x = Math.random() * state.width;
+      }
+    }
+
+    if (state.mode !== "playing") return;
+
+    state.elapsed += dt;
+    state.wave = 1 + Math.floor(state.elapsed / 22);
+
+    if (state.shake > 0) {
+      state.shake = Math.max(0, state.shake - dt * 28);
+    }
+
+    // Passive sensor cooling
+    if (state.overheatedTimer > 0) {
+      state.overheatedTimer = Math.max(0, state.overheatedTimer - dt);
+      if (state.overheatedTimer === 0) {
+        state.sensorHeat = 45;
+      }
+    } else {
+      state.sensorHeat = Math.max(0, state.sensorHeat - dt * 11);
+    }
+
+    // Spawn embers
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnEmber();
+      const baseInterval = Math.max(0.32, 1.05 - state.wave * 0.065);
+      state.spawnTimer = baseInterval * (0.7 + Math.random() * 0.6);
+    }
+
+    // Update embers & find hovered ember
+    let hovered = null;
+    let hoveredDist = Infinity;
+
+    for (let i = state.embers.length - 1; i >= 0; i--) {
+      const e = state.embers[i];
+      e.swayPhase += dt * 2.2;
+      e.pulse += dt * 5;
+      e.x += (e.vx + Math.sin(e.swayPhase) * e.swayAmp) * dt;
+      e.y += e.vy * dt;
+
+      // Keep inside horizontal bounds
+      if (e.x < e.radius + 10) e.x = e.radius + 10;
+      if (e.x > state.width - e.radius - 10) e.x = state.width - e.radius - 10;
+
+      const dist = Math.hypot(e.x - state.pointer.x, e.y - state.pointer.y);
+      if (dist <= e.radius + 26 && dist < hoveredDist) {
+        hoveredDist = dist;
+        hovered = e;
+      }
+
+      // Escaped top of furnace
+      if (e.y < -e.radius - 20) {
+        state.embers.splice(i, 1);
+        if (e.type === "plasma") {
+          state.stability = Math.max(0, state.stability - 15);
+          state.combo = 1;
+          addFloatingText(e.x, 48, "PLASMA ESCAPED! -15%", "#ff4757");
+        } else if (e.type === "hot") {
+          state.stability = Math.max(0, state.stability - 6);
+        }
+        if (state.stability <= 0) {
+          endGame("Too many high-energy embers escaped the chamber.");
+          return;
+        }
+      }
+    }
+
+    state.pointer.hoveredEmber = hovered;
+
+    // Update particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.96;
+      p.vy *= 0.96;
+    }
+
+    // Update floating texts
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.life -= dt;
+      ft.y -= 36 * dt;
+      if (ft.life <= 0) {
+        state.floatingTexts.splice(i, 1);
+      }
+    }
+
+    updateHud();
+  }
+
+  // Render loop
+  function render() {
+    ctx.save();
+    if (state.shake > 0) {
+      const sx = (Math.random() - 0.5) * state.shake;
+      const sy = (Math.random() - 0.5) * state.shake;
+      ctx.translate(sx, sy);
+    }
+
+    // Furnace chamber background gradient
+    const bgGrad = ctx.createRadialGradient(
+      state.width * 0.5,
+      state.height * 1.05,
+      40,
+      state.width * 0.5,
+      state.height * 0.7,
+      Math.max(state.width, state.height) * 0.9
+    );
+    bgGrad.addColorStop(0, "#3d1608");
+    bgGrad.addColorStop(0.45, "#190b0b");
+    bgGrad.addColorStop(1, "#070508");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, state.width, state.height);
+
+    // Ambient sparks
+    for (const s of state.bgSparks) {
+      ctx.fillStyle = `rgba(255, 160, 70, ${s.alpha})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Embers
+    for (const e of state.embers) {
+      const glowR = e.radius * (1.8 + Math.sin(e.pulse) * 0.15);
+      if (e.type !== "slag") {
+        const g = ctx.createRadialGradient(e.x, e.y, 2, e.x, e.y, glowR);
+        g.addColorStop(0, e.coreColor);
+        g.addColorStop(0.45, e.color);
+        g.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = e.coreColor;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (e.type === "slag") {
+        ctx.strokeStyle = "#8a8191";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // Particles
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating texts
+    ctx.font = "700 13px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    for (const ft of state.floatingTexts) {
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Optical Pyrometer Reticle
+    if (state.mode === "playing") {
+      const px = state.pointer.x;
+      const py = state.pointer.y;
+      const hovered = state.pointer.hoveredEmber;
+      const reticleColor =
+        state.overheatedTimer > 0
+          ? "#ff4757"
+          : hovered
+          ? hovered.type === "slag"
+            ? "#ff6b6b"
+            : "#ffd166"
+          : "#74c0fc";
+
+      ctx.strokeStyle = reticleColor;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(px, py, 24, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Crosshair ticks
+      ctx.beginPath();
+      ctx.moveTo(px - 32, py);
+      ctx.lineTo(px - 18, py);
+      ctx.moveTo(px + 18, py);
+      ctx.lineTo(px + 32, py);
+      ctx.moveTo(px, py - 32);
+      ctx.lineTo(px, py - 18);
+      ctx.moveTo(px, py + 18);
+      ctx.lineTo(px, py + 32);
+      ctx.stroke();
+
+      // Live temperature readout next to reticle
+      if (hovered) {
+        ctx.fillStyle = "rgba(12, 9, 14, 0.85)";
+        ctx.strokeStyle = reticleColor;
+        ctx.lineWidth = 1;
+        const label = `${hovered.temp}°C`;
+        ctx.fillRect(px + 28, py - 24, 68, 22);
+        ctx.strokeRect(px + 28, py - 24, 68, 22);
+        ctx.fillStyle = reticleColor;
+        ctx.font = "700 12px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, px + 62, py - 9);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();

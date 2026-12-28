@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ember Pyrometer — Thermal Forge 2D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="Ember Pyrometer 2D Game Canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-group hud-left">
+        <div class="hud-card">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">COMBO</span>
+          <span id="hud-combo" class="hud-value accent">x1</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">WAVE</span>
+          <span id="hud-wave" class="hud-value">1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="meter-block">
+          <div class="meter-header">
+            <span class="hud-label">FURNACE STABILITY</span>
+            <span id="hud-stability-pct" class="hud-mini">100%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-stability-bar" class="meter-fill stability" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="meter-block">
+          <div class="meter-header">
+            <span class="hud-label">SENSOR HEAT</span>
+            <span id="hud-heat-pct" class="hud-mini">0%</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-heat-bar" class="meter-fill heat" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <button id="btn-vent" class="hud-btn vent-btn" type="button" title="Vent Sensor Heat (Space / Right-Click)">
+          VENT <kbd>SPACE</kbd>
+        </button>
+        <button id="btn-mute" class="hud-btn icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          🔊
+        </button>
+        <button id="btn-pause" class="hud-btn icon-btn" type="button" title="Pause (P / Esc)" aria-label="Pause Game">
+          ⏸
+        </button>
+      </div>
+    </header>
+
+    <!-- Start Overlay -->
+    <section id="screen-start" class="overlay">
+      <div class="panel">
+        <div class="badge">THERMAL OPTICS // PHASE 1</div>
+        <h1>EMBER PYROMETER</h1>
+        <p class="subtitle">
+          Aim your optical pyrometer at rising furnace embers to measure their incandescence and harvest thermal energy before they escape.
+        </p>
+
+        <div class="legend-grid">
+          <div class="legend-item">
+            <span class="dot ember-warm"></span>
+            <div>
+              <strong>Warm Ember</strong>
+              <small>500–850°C · +100 pts</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="dot ember-hot"></span>
+            <div>
+              <strong>Gold Ember</strong>
+              <small>900–1250°C · +250 pts</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="dot ember-plasma"></span>
+            <div>
+              <strong>Plasma Core</strong>
+              <small>1300°C+ · +500 pts · Don't let it escape!</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="dot ember-slag"></span>
+            <div>
+              <strong>Cold Slag</strong>
+              <small>200°C · Avoid! Breaks combo &amp; jams sensor</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-hint">
+          <span><strong>Move:</strong> Mouse / Touch</span>
+          <span><strong>Harvest:</strong> Click / Tap Ember</span>
+          <span><strong>Vent Heat:</strong> Space / Right-Click</span>
+        </div>
+
+        <div class="high-score-row">
+          <span>BEST SCORE:</span>
+          <strong id="start-best-score">0</strong>
+        </div>
+
+        <button id="btn-start" class="primary-btn" type="button">IGNITE PYROMETER</button>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="screen-pause" class="overlay hidden">
+      <div class="panel compact">
+        <h2>PYROMETER PAUSED</h2>
+        <p class="subtitle">Furnace chamber is held in thermal stasis.</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="screen-gameover" class="overlay hidden">
+      <div class="panel">
+        <div class="badge danger">CHAMBER BREACH</div>
+        <h2>THERMAL COLLAPSE</h2>
+        <p id="gameover-reason" class="subtitle">Furnace stability dropped to critical levels.</p>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="hud-label">FINAL SCORE</span>
+            <strong id="final-score">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">BEST SCORE</span>
+            <strong id="final-best">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">PEAK TEMP</span>
+            <strong id="final-peak-temp">0°C</strong>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">MAX COMBO</span>
+            <strong id="final-combo">x1</strong>
+          </div>
+        </div>
+
+        <button id="btn-restart" class="primary-btn" type="button">REIGNITE</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
