@@ -860,6 +860,13 @@ h2 {
   box-shadow: 0 0 14px rgba(255, 246, 214, 0.55), inset 0 1px 4px rgba(255, 255, 255, 0.6);
 }
 
+/* Phase 13: Charcoal Obstacle */
+.cube-charcoal {
+  background: radial-gradient(circle at 35% 35%, #3a3238, #141013 75%);
+  border-color: #ff6b2b;
+  box-shadow: 0 0 12px rgba(255, 94, 0, 0.45), inset 0 0 10px rgba(255, 94, 0, 0.35);
+}
+
 @media (max-width: 520px) {
   .cube-grid {
     grid-template-columns: repeat(6, minmax(36px, 48px));

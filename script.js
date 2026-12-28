@@ -283,7 +283,8 @@
     const shiftSec = Math.max(1, Math.ceil(22 - (state.elapsed % 22)));
     hudShift.textContent = `${shiftSec}s`;
     hudMatched.textContent = state.matched.toLocaleString();
-    hudCharcoal.textContent = state.charcoal.toLocaleString();
+    const charcoalTarget = 4 + state.wave * 2;
+    hudCharcoal.textContent = `${state.charcoal} / ${charcoalTarget}`;
 
     const stab = Math.max(0, Math.round(state.stability));
     hudStabilityPct.textContent = `${stab}%`;
@@ -343,7 +344,20 @@
   let validActions = 0;
   let gravityDir = 0; // 0: Down, 1: Left, 2: Up, 3: Right (90deg clockwise)
 
+  const CHARCOAL_TYPE = {
+    name: "charcoal",
+    cls: "cube-charcoal",
+    color: "#ff8c24",
+    svg: '<path d="M10 6 L22 8 L26 18 L18 26 L8 23 L5 13 Z" fill="currentColor" opacity="0.85"/>',
+  };
+
   function renderCubeCell(btn, typeIdx) {
+    if (typeIdx === 4) {
+      btn.className = `forge-cube ${CHARCOAL_TYPE.cls}`;
+      btn.setAttribute("aria-label", "charcoal obstacle");
+      btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${CHARCOAL_TYPE.color}">${CHARCOAL_TYPE.svg}</svg>`;
+      return;
+    }
     const type = CUBE_TYPES[typeIdx];
     btn.className = `forge-cube ${type.cls}${selectedIndex === Number(btn.dataset.index) ? " selected" : ""}`;
     btn.setAttribute("aria-label", `${type.name} cube`);
@@ -364,7 +378,7 @@
       for (let c = 0; c < GRID_SIZE - 2; c++) {
         const i = r * GRID_SIZE + c;
         const t = board[i];
-        if (t !== null && board[i + 1] === t && board[i + 2] === t) {
+        if (t !== null && t !== 4 && board[i + 1] === t && board[i + 2] === t) {
           matched.add(i);
           matched.add(i + 1);
           matched.add(i + 2);
@@ -376,7 +390,7 @@
       for (let r = 0; r < GRID_SIZE - 2; r++) {
         const i = r * GRID_SIZE + c;
         const t = board[i];
-        if (t !== null && board[i + GRID_SIZE] === t && board[i + GRID_SIZE * 2] === t) {
+        if (t !== null && t !== 4 && board[i + GRID_SIZE] === t && board[i + GRID_SIZE * 2] === t) {
           matched.add(i);
           matched.add(i + GRID_SIZE);
           matched.add(i + GRID_SIZE * 2);
@@ -412,6 +426,11 @@
     celebrationBanner.classList.add("show");
   }
 
+  function randomTileType() {
+    // ~10% chance to spawn a special Charcoal obstacle
+    return Math.random() < 0.1 ? 4 : Math.floor(Math.random() * CUBE_TYPES.length);
+  }
+
   function applyGravityAndRefill() {
     const fallenIndices = new Set();
     if (gravityDir === 0) {
@@ -428,7 +447,7 @@
         }
         while (write >= 0) {
           const t = write * GRID_SIZE + c;
-          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          board[t] = randomTileType();
           fallenIndices.add(t);
           write--;
         }
@@ -447,7 +466,7 @@
         }
         while (write < GRID_SIZE) {
           const t = r * GRID_SIZE + write;
-          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          board[t] = randomTileType();
           fallenIndices.add(t);
           write++;
         }
@@ -466,7 +485,7 @@
         }
         while (write < GRID_SIZE) {
           const t = write * GRID_SIZE + c;
-          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          board[t] = randomTileType();
           fallenIndices.add(t);
           write++;
         }
@@ -485,7 +504,7 @@
         }
         while (write >= 0) {
           const t = r * GRID_SIZE + write;
-          board[t] = Math.floor(Math.random() * CUBE_TYPES.length);
+          board[t] = randomTileType();
           fallenIndices.add(t);
           write--;
         }
@@ -556,6 +575,40 @@
         setTimeout(() => card.classList.remove("heating"), 320);
       }
     }
+    // Collect adjacent charcoal obstacles when nearby cubes match
+    const charcoalCleared = new Set();
+    for (const idx of matches) {
+      const r = Math.floor(idx / GRID_SIZE);
+      const c = idx % GRID_SIZE;
+      const neighbors = [
+        r > 0 ? (r - 1) * GRID_SIZE + c : -1,
+        r < GRID_SIZE - 1 ? (r + 1) * GRID_SIZE + c : -1,
+        c > 0 ? r * GRID_SIZE + (c - 1) : -1,
+        c < GRID_SIZE - 1 ? r * GRID_SIZE + (c + 1) : -1,
+      ];
+      for (const n of neighbors) {
+        if (n >= 0 && board[n] === 4) {
+          charcoalCleared.add(n);
+        }
+      }
+    }
+
+    if (charcoalCleared.size > 0) {
+      state.charcoal += charcoalCleared.size;
+      state.score += charcoalCleared.size * 150 * state.combo;
+      state.shake = 5;
+      for (const cIdx of charcoalCleared) {
+        matches.add(cIdx);
+        if (buttons[cIdx]) buttons[cIdx].classList.add("matched-glow");
+      }
+      addFloatingText(state.width * 0.5, state.height * 0.42, `+${charcoalCleared.size} CHARCOAL!`, "#ff8c24");
+      const target = 4 + state.wave * 2;
+      if (state.charcoal >= target) {
+        state.score += 500;
+        addFloatingText(state.width * 0.5, state.height * 0.3, "CHARCOAL TARGET MET! +500", "#ffd470");
+      }
+    }
+
     state.peakTemp = Math.max(state.peakTemp, maxTemp);
     sfx.harvest(maxTemp);
     showCelebration(state.combo, matches.size, chainDepth);
@@ -593,6 +646,10 @@
 
   function handleCubeClick(index) {
     if (state.mode !== "playing" || isSwapping) return;
+    if (board[index] === 4) {
+      addFloatingText(state.width * 0.5, state.height * 0.45, "MATCH ADJACENT CUBES TO CRACK CHARCOAL!", "#ff8c24");
+      return;
+    }
     sfx.init();
 
     if (selectedIndex === null) {
