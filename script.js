@@ -266,7 +266,7 @@
 
   const LEVEL_NAMES = [
     "First Spark",
-    "Bellows Forge",
+    "Burning Furnace",
     "Crucible Anvil",
     "Dragonfire Kiln",
     "Sunsteel Foundry",
@@ -282,7 +282,8 @@
     hudActions.textContent = state.actions.toLocaleString();
     const shiftSec = Math.max(1, Math.ceil(22 - (state.elapsed % 22)));
     hudShift.textContent = `${shiftSec}s`;
-    hudMatched.textContent = state.wave === 1 ? `${state.matched} / 15` : state.matched.toLocaleString();
+    const matchTarget = state.wave * 15;
+    hudMatched.textContent = `${state.matched} / ${matchTarget}`;
     const charcoalTarget = state.wave === 1 ? 0 : 4 + state.wave * 2;
     hudCharcoal.textContent = state.wave === 1 ? "0 / 0" : `${state.charcoal} / ${charcoalTarget}`;
 
@@ -431,8 +432,8 @@
     if (state.wave === 1) {
       return Math.floor(Math.random() * CUBE_TYPES.length);
     }
-    // ~10% chance to spawn a special Charcoal obstacle in later levels
-    return Math.random() < 0.1 ? 4 : Math.floor(Math.random() * CUBE_TYPES.length);
+    // Level 2 (Burning Furnace) & higher: active Charcoal obstacles (~14% chance)
+    return Math.random() < 0.14 ? 4 : Math.floor(Math.random() * CUBE_TYPES.length);
   }
 
   function applyGravityAndRefill() {
@@ -958,11 +959,12 @@
       state.sensorHeat = Math.max(0, state.sensorHeat - dt * 11);
     }
 
-    // Gentle cooling of the 4 thermal band meters
-    state.heatBands.deepRed = Math.max(10, state.heatBands.deepRed - dt * 6);
-    state.heatBands.orange = Math.max(10, state.heatBands.orange - dt * 6.5);
-    state.heatBands.yellow = Math.max(10, state.heatBands.yellow - dt * 7);
-    state.heatBands.whiteHot = Math.max(10, state.heatBands.whiteHot - dt * 7.5);
+    // Gentle cooling of the 4 thermal band meters (faster in Level 2+: Burning Furnace)
+    const coolBoost = state.wave >= 2 ? 1.5 : 0;
+    state.heatBands.deepRed = Math.max(10, state.heatBands.deepRed - dt * (6 + coolBoost));
+    state.heatBands.orange = Math.max(10, state.heatBands.orange - dt * (6.5 + coolBoost));
+    state.heatBands.yellow = Math.max(10, state.heatBands.yellow - dt * (7 + coolBoost));
+    state.heatBands.whiteHot = Math.max(10, state.heatBands.whiteHot - dt * (7.5 + coolBoost));
 
     // Spawn embers
     state.spawnTimer -= dt;
