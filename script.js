@@ -352,11 +352,37 @@
     svg: '<path d="M10 6 L22 8 L26 18 L18 26 L8 23 L5 13 Z" fill="currentColor" opacity="0.85"/>',
   };
 
+  const BOMB_TYPE = {
+    name: "bomb",
+    cls: "cube-bomb",
+    color: "#ffe9a8",
+    svg: '<circle cx="16" cy="18" r="8" fill="currentColor"/><path d="M16 10 L19 5 L23 6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+  };
+
+  const LIGHTNING_TYPE = {
+    name: "lightning",
+    cls: "cube-lightning",
+    color: "#2b1200",
+    svg: '<polygon points="18,3 8,18 16,18 13,29 24,14 16,14" fill="currentColor"/>',
+  };
+
   function renderCubeCell(btn, typeIdx) {
     if (typeIdx === 4) {
       btn.className = `forge-cube ${CHARCOAL_TYPE.cls}`;
       btn.setAttribute("aria-label", "charcoal obstacle");
       btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${CHARCOAL_TYPE.color}">${CHARCOAL_TYPE.svg}</svg>`;
+      return;
+    }
+    if (typeIdx === 5) {
+      btn.className = `forge-cube ${BOMB_TYPE.cls}`;
+      btn.setAttribute("aria-label", "bomb power-up");
+      btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${BOMB_TYPE.color}">${BOMB_TYPE.svg}</svg>`;
+      return;
+    }
+    if (typeIdx === 6) {
+      btn.className = `forge-cube ${LIGHTNING_TYPE.cls}`;
+      btn.setAttribute("aria-label", "lightning colour-clear power-up");
+      btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${LIGHTNING_TYPE.color}">${LIGHTNING_TYPE.svg}</svg>`;
       return;
     }
     const type = CUBE_TYPES[typeIdx];
@@ -379,7 +405,7 @@
       for (let c = 0; c < GRID_SIZE - 2; c++) {
         const i = r * GRID_SIZE + c;
         const t = board[i];
-        if (t !== null && t !== 4 && board[i + 1] === t && board[i + 2] === t) {
+        if (t !== null && t < 4 && board[i + 1] === t && board[i + 2] === t) {
           matched.add(i);
           matched.add(i + 1);
           matched.add(i + 2);
@@ -391,7 +417,7 @@
       for (let r = 0; r < GRID_SIZE - 2; r++) {
         const i = r * GRID_SIZE + c;
         const t = board[i];
-        if (t !== null && t !== 4 && board[i + GRID_SIZE] === t && board[i + GRID_SIZE * 2] === t) {
+        if (t !== null && t < 4 && board[i + GRID_SIZE] === t && board[i + GRID_SIZE * 2] === t) {
           matched.add(i);
           matched.add(i + GRID_SIZE);
           matched.add(i + GRID_SIZE * 2);
@@ -623,9 +649,21 @@
     updateHud();
 
     // Wait for disappearing glow animation, then drop & generate new cubes
+    const spawnPowerUpIdx = matches.size >= 4 ? [...matches][0] : -1;
+    const spawnPowerUpType = matches.size >= 5 ? 6 : matches.size === 4 ? 5 : null;
+
     setTimeout(() => {
       for (const idx of matches) {
         board[idx] = null;
+      }
+      if (spawnPowerUpIdx >= 0 && spawnPowerUpType !== null) {
+        board[spawnPowerUpIdx] = spawnPowerUpType;
+        addFloatingText(
+          state.width * 0.5,
+          state.height * 0.25,
+          spawnPowerUpType === 6 ? "LIGHTNING CUBE FORGED!" : "BOMB CUBE FORGED!",
+          "#fff4c8"
+        );
       }
 
       const fallenIndices = applyGravityAndRefill();
@@ -651,8 +689,74 @@
     return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
   }
 
+  function triggerPowerUp(index) {
+    const type = board[index];
+    const buttons = cubeGridEl.children;
+    isSwapping = true;
+    state.actions += 1;
+
+    const cleared = new Set([index]);
+    if (type === 5) {
+      // Bomb: 3x3 area blast
+      const r0 = Math.floor(index / GRID_SIZE);
+      const c0 = index % GRID_SIZE;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const nr = r0 + dr;
+          const nc = c0 + dc;
+          if (nr >= 0 && nr < GRID_SIZE && nc >= 0 && nc < GRID_SIZE) {
+            cleared.add(nr * GRID_SIZE + nc);
+          }
+        }
+      }
+      state.score += 350 * state.combo;
+      state.shake = 12;
+      sfx.harvest(1500);
+      addFloatingText(state.width * 0.5, state.height * 0.35, `BOMB BLAST! +${350 * state.combo}`, "#ff8c24");
+    } else if (type === 6) {
+      // Lightning: clear all cubes of the most common colour
+      const counts = [0, 0, 0, 0];
+      for (let i = 0; i < 36; i++) {
+        if (board[i] >= 0 && board[i] < 4) counts[board[i]]++;
+      }
+      const targetColor = counts.indexOf(Math.max(...counts));
+      for (let i = 0; i < 36; i++) {
+        if (board[i] === targetColor) cleared.add(i);
+      }
+      state.score += 600 * state.combo;
+      state.shake = 10;
+      sfx.harvest(1650);
+      addFloatingText(state.width * 0.5, state.height * 0.35, `LIGHTNING CLEAR! +${600 * state.combo}`, "#fff4c8");
+    }
+
+    state.matched += cleared.size;
+    for (const idx of cleared) {
+      if (buttons[idx]) buttons[idx].classList.add("matched-glow");
+    }
+    updateHud();
+
+    setTimeout(() => {
+      for (const idx of cleared) board[idx] = null;
+      const fallenIndices = applyGravityAndRefill();
+      renderBoard();
+      for (const idx of fallenIndices) {
+        if (buttons[idx]) {
+          buttons[idx].classList.remove("falling");
+          void buttons[idx].offsetWidth;
+          buttons[idx].classList.add("falling");
+        }
+      }
+      setTimeout(resolveMatches, 240);
+    }, 220);
+  }
+
   function handleCubeClick(index) {
     if (state.mode !== "playing" || isSwapping) return;
+    if (board[index] === 5 || board[index] === 6) {
+      sfx.init();
+      triggerPowerUp(index);
+      return;
+    }
     if (board[index] === 4) {
       addFloatingText(state.width * 0.5, state.height * 0.45, "MATCH ADJACENT CUBES TO CRACK CHARCOAL!", "#ff8c24");
       return;
