@@ -334,37 +334,181 @@
     { name: "diamond", cls: "cube-white", band: "whiteHot", temp: 1420, color: "#3a2400", svg: '<polygon points="16,3 29,16 16,29 3,16" fill="currentColor"/>' },
   ];
 
-  function createCubeElement(index) {
-    const type = CUBE_TYPES[Math.floor(Math.random() * CUBE_TYPES.length)];
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `forge-cube ${type.cls}`;
-    btn.dataset.index = String(index);
+  const GRID_SIZE = 6;
+  let board = new Array(36).fill(0);
+  let selectedIndex = null;
+  let isSwapping = false;
+
+  function renderCubeCell(btn, typeIdx) {
+    const type = CUBE_TYPES[typeIdx];
+    btn.className = `forge-cube ${type.cls}${selectedIndex === Number(btn.dataset.index) ? " selected" : ""}`;
     btn.setAttribute("aria-label", `${type.name} cube`);
     btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${type.color}">${type.svg}</svg>`;
-    btn.addEventListener("click", () => {
-      if (state.mode !== "playing") return;
-      sfx.init();
-      state.actions += 1;
-      state.matched += 1;
-      state.score += 50 * state.combo;
-      state.peakTemp = Math.max(state.peakTemp, type.temp);
-      state.heatBands[type.band] = Math.min(100, state.heatBands[type.band] + 18);
-      sfx.harvest(type.temp);
-      const next = CUBE_TYPES[Math.floor(Math.random() * CUBE_TYPES.length)];
-      btn.className = `forge-cube ${next.cls}`;
-      btn.setAttribute("aria-label", `${next.name} cube`);
-      btn.innerHTML = `<svg viewBox="0 0 32 32" style="color:${next.color}">${next.svg}</svg>`;
-      updateHud();
-    });
-    return btn;
+  }
+
+  function renderBoard() {
+    const buttons = cubeGridEl.children;
+    for (let i = 0; i < 36; i++) {
+      if (buttons[i]) renderCubeCell(buttons[i], board[i]);
+    }
+  }
+
+  function findMatches() {
+    const matched = new Set();
+    // Horizontal
+    for (let r = 0; r < GRID_SIZE; r++) {
+      for (let c = 0; c < GRID_SIZE - 2; c++) {
+        const i = r * GRID_SIZE + c;
+        const t = board[i];
+        if (t !== null && board[i + 1] === t && board[i + 2] === t) {
+          matched.add(i);
+          matched.add(i + 1);
+          matched.add(i + 2);
+        }
+      }
+    }
+    // Vertical
+    for (let c = 0; c < GRID_SIZE; c++) {
+      for (let r = 0; r < GRID_SIZE - 2; r++) {
+        const i = r * GRID_SIZE + c;
+        const t = board[i];
+        if (t !== null && board[i + GRID_SIZE] === t && board[i + GRID_SIZE * 2] === t) {
+          matched.add(i);
+          matched.add(i + GRID_SIZE);
+          matched.add(i + GRID_SIZE * 2);
+        }
+      }
+    }
+    return matched;
+  }
+
+  function resolveMatches() {
+    const matches = findMatches();
+    if (matches.size === 0) {
+      isSwapping = false;
+      return;
+    }
+
+    state.matched += matches.size;
+    state.score += matches.size * 50 * state.combo;
+    state.combo = Math.min(12, state.combo + 1);
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+
+    let maxTemp = 620;
+    for (const idx of matches) {
+      const type = CUBE_TYPES[board[idx]];
+      if (type) {
+        maxTemp = Math.max(maxTemp, type.temp);
+        state.heatBands[type.band] = Math.min(100, state.heatBands[type.band] + 12);
+      }
+      board[idx] = null;
+    }
+    state.peakTemp = Math.max(state.peakTemp, maxTemp);
+    sfx.harvest(maxTemp);
+
+    // Gravity: drop cubes down and refill top
+    for (let c = 0; c < GRID_SIZE; c++) {
+      let writeRow = GRID_SIZE - 1;
+      for (let r = GRID_SIZE - 1; r >= 0; r--) {
+        const idx = r * GRID_SIZE + c;
+        if (board[idx] !== null) {
+          board[writeRow * GRID_SIZE + c] = board[idx];
+          writeRow--;
+        }
+      }
+      while (writeRow >= 0) {
+        board[writeRow * GRID_SIZE + c] = Math.floor(Math.random() * CUBE_TYPES.length);
+        writeRow--;
+      }
+    }
+
+    renderBoard();
+    updateHud();
+
+    // Check for cascading matches
+    setTimeout(resolveMatches, 200);
+  }
+
+  function areAdjacent(a, b) {
+    const r1 = Math.floor(a / GRID_SIZE);
+    const c1 = a % GRID_SIZE;
+    const r2 = Math.floor(b / GRID_SIZE);
+    const c2 = b % GRID_SIZE;
+    return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+  }
+
+  function handleCubeClick(index) {
+    if (state.mode !== "playing" || isSwapping) return;
+    sfx.init();
+
+    if (selectedIndex === null) {
+      selectedIndex = index;
+      renderBoard();
+      return;
+    }
+
+    if (selectedIndex === index) {
+      selectedIndex = null;
+      renderBoard();
+      return;
+    }
+
+    if (!areAdjacent(selectedIndex, index)) {
+      selectedIndex = index;
+      renderBoard();
+      return;
+    }
+
+    // Perform adjacent swap
+    const first = selectedIndex;
+    const second = index;
+    selectedIndex = null;
+    isSwapping = true;
+    state.actions += 1;
+
+    [board[first], board[second]] = [board[second], board[first]];
+    renderBoard();
+
+    const matches = findMatches();
+    if (matches.size > 0) {
+      setTimeout(resolveMatches, 140);
+    } else {
+      // Invalid swap: flash & automatically reverse
+      const buttons = cubeGridEl.children;
+      if (buttons[first]) buttons[first].classList.add("invalid-swap");
+      if (buttons[second]) buttons[second].classList.add("invalid-swap");
+      sfx.slagHit();
+      setTimeout(() => {
+        [board[first], board[second]] = [board[second], board[first]];
+        renderBoard();
+        isSwapping = false;
+      }, 240);
+    }
+    updateHud();
   }
 
   function buildCubeGrid() {
     cubeGridEl.innerHTML = "";
+    selectedIndex = null;
+    isSwapping = false;
+
     for (let i = 0; i < 36; i++) {
-      cubeGridEl.appendChild(createCubeElement(i));
+      let typeIdx;
+      do {
+        typeIdx = Math.floor(Math.random() * CUBE_TYPES.length);
+        board[i] = typeIdx;
+      } while (
+        (i % GRID_SIZE >= 2 && board[i - 1] === typeIdx && board[i - 2] === typeIdx) ||
+        (i >= GRID_SIZE * 2 && board[i - GRID_SIZE] === typeIdx && board[i - GRID_SIZE * 2] === typeIdx)
+      );
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.index = String(i);
+      btn.addEventListener("click", () => handleCubeClick(i));
+      cubeGridEl.appendChild(btn);
     }
+    renderBoard();
   }
 
   function startGame() {

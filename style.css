@@ -739,6 +739,25 @@ h2 {
   transform: scale(0.94);
 }
 
+.forge-cube.selected {
+  outline: 2.5px solid #fff4c8;
+  outline-offset: 2px;
+  transform: scale(1.06);
+  box-shadow: 0 0 18px rgba(255, 212, 112, 0.85);
+  z-index: 2;
+}
+
+.forge-cube.invalid-swap {
+  animation: invalidShake 0.24s ease-in-out;
+  outline: 2px solid #ff4757;
+}
+
+@keyframes invalidShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
 .forge-cube svg {
   width: 56%;
   height: 56%;
