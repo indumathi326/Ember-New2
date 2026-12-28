@@ -711,10 +711,10 @@ h2 {
 
 .cube-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(42px, 64px));
-  grid-template-rows: repeat(6, minmax(42px, 64px));
-  gap: 8px;
-  padding: 14px;
+  grid-template-columns: repeat(6, clamp(38px, 7.2vmin, 64px));
+  grid-template-rows: repeat(6, clamp(38px, 7.2vmin, 64px));
+  gap: clamp(5px, 1vmin, 8px);
+  padding: clamp(10px, 1.6vmin, 14px);
   background: linear-gradient(165deg, rgba(24, 10, 4, 0.88), rgba(10, 4, 2, 0.92));
   border: 1.5px solid var(--border-orange-bright);
   border-radius: 16px;
