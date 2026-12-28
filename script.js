@@ -8,6 +8,7 @@
   const ctx = canvas.getContext("2d");
 
   const hud = document.getElementById("hud");
+  const hudLevelName = document.getElementById("hud-level-name");
   const hudScore = document.getElementById("hud-score");
   const hudCombo = document.getElementById("hud-combo");
   const hudWave = document.getElementById("hud-wave");
@@ -238,7 +239,18 @@
     });
   }
 
+  const LEVEL_NAMES = [
+    "Apprentice Hearth",
+    "Bellows Forge",
+    "Crucible Anvil",
+    "Dragonfire Kiln",
+    "Sunsteel Foundry",
+    "Volcanic Spire",
+  ];
+
   function updateHud() {
+    const levelName = LEVEL_NAMES[Math.min(LEVEL_NAMES.length - 1, state.wave - 1)];
+    hudLevelName.textContent = levelName;
     hudScore.textContent = state.score.toLocaleString();
     hudCombo.textContent = `x${state.combo}`;
     hudWave.textContent = String(state.wave);

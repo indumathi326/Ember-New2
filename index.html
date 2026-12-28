@@ -12,6 +12,33 @@
 
     <!-- Top HUD -->
     <header id="hud" class="hud hidden">
+      <div class="hud-group hud-brand">
+        <div class="fire-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" class="fire-svg">
+            <defs>
+              <linearGradient id="flameOuter" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ff4500" />
+                <stop offset="55%" stop-color="#ff8c24" />
+                <stop offset="100%" stop-color="#ffd470" />
+              </linearGradient>
+              <linearGradient id="flameInner" x1="0" y1="1" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ff9f1c" />
+                <stop offset="100%" stop-color="#fff6cc" />
+              </linearGradient>
+            </defs>
+            <path class="flame-outer" d="M32 4C26 15 14 22 14 37c0 11 8 21 18 21s18-10 18-21c0-9-5-16-10-22-1 6-5 9-8 10 2-7 1-14 0-21z" fill="url(#flameOuter)" />
+            <path class="flame-inner" d="M32 23c-4 7-10 11-10 20 0 6 4 11 10 11s10-5 10-11c0-6-4-11-7-14-1 3-3 5-5 5 1-4 2-7 2-11z" fill="url(#flameInner)" />
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <span class="brand-kicker">BLACKSMITH'S THERMAL FORGE</span>
+          <div class="brand-row">
+            <span class="brand-title">EMBER PYROMETER</span>
+            <span id="hud-level-name" class="level-pill">Apprentice Hearth</span>
+          </div>
+        </div>
+      </div>
+
       <div class="hud-group hud-left">
         <div class="hud-card">
           <span class="hud-label">SCORE</span>

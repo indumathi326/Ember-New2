@@ -82,6 +82,89 @@ body {
   pointer-events: auto;
 }
 
+.hud-brand {
+  background: linear-gradient(180deg, rgba(36, 16, 7, 0.94), var(--bg-card));
+  border: 1px solid var(--border-orange);
+  border-radius: 12px;
+  padding: 6px 12px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 18px rgba(255, 102, 0, 0.2), inset 0 1px 0 rgba(255, 200, 120, 0.14);
+}
+
+.fire-logo {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 10px rgba(255, 120, 20, 0.75));
+}
+
+.fire-svg {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 85%;
+  animation: flameFlicker 1.4s ease-in-out infinite alternate;
+}
+
+.flame-inner {
+  transform-origin: 50% 85%;
+  animation: flameCore 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes flameFlicker {
+  0% { transform: scale(0.96, 0.98) rotate(-2deg); }
+  50% { transform: scale(1.03, 1.05) rotate(1.5deg); }
+  100% { transform: scale(0.98, 1.02) rotate(-1deg); }
+}
+
+@keyframes flameCore {
+  0% { transform: scale(0.94, 0.96); opacity: 0.9; }
+  100% { transform: scale(1.06, 1.08); opacity: 1; }
+}
+
+.brand-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-title {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  background: linear-gradient(180deg, #fff4c8 0%, #ffd166 55%, #ff8c24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.level-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--text-gold-bright);
+  background: rgba(255, 115, 29, 0.2);
+  border: 1px solid rgba(255, 140, 36, 0.5);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
 .hud-card {
   background: linear-gradient(180deg, rgba(34, 15, 7, 0.92), var(--bg-card));
   border: 1px solid var(--border-orange);
