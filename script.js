@@ -267,7 +267,7 @@
   const LEVEL_NAMES = [
     "First Spark",
     "Burning Furnace",
-    "Crucible Anvil",
+    "White-hot Inferno",
     "Dragonfire Kiln",
     "Sunsteel Foundry",
     "Volcanic Spire",
@@ -432,8 +432,9 @@
     if (state.wave === 1) {
       return Math.floor(Math.random() * CUBE_TYPES.length);
     }
-    // Level 2 (Burning Furnace) & higher: active Charcoal obstacles (~14% chance)
-    return Math.random() < 0.14 ? 4 : Math.floor(Math.random() * CUBE_TYPES.length);
+    // Level 3+ (White-hot Inferno): faster charcoal challenges (18% chance); Level 2: 14%
+    const charcoalRate = state.wave >= 3 ? 0.18 : 0.14;
+    return Math.random() < charcoalRate ? 4 : Math.floor(Math.random() * CUBE_TYPES.length);
   }
 
   function applyGravityAndRefill() {
@@ -531,7 +532,8 @@
     const baseScore = matches.size * 50 * state.combo;
     const sizeBonus = matches.size > 3 ? (matches.size - 3) * 75 * state.combo : 0;
     const chainBonus = chainDepth > 1 ? chainDepth * 100 * state.combo : 0;
-    const totalGained = baseScore + sizeBonus + chainBonus;
+    const infernoBonus = state.wave >= 3 ? Math.round((baseScore + sizeBonus) * 0.5) : 0;
+    const totalGained = baseScore + sizeBonus + chainBonus + infernoBonus;
 
     state.score += totalGained;
     state.combo = Math.min(12, state.combo + 1);
@@ -959,8 +961,8 @@
       state.sensorHeat = Math.max(0, state.sensorHeat - dt * 11);
     }
 
-    // Gentle cooling of the 4 thermal band meters (faster in Level 2+: Burning Furnace)
-    const coolBoost = state.wave >= 2 ? 1.5 : 0;
+    // Gentle cooling of the 4 thermal band meters (faster in Level 2+, intense in Level 3+: White-hot Inferno)
+    const coolBoost = state.wave >= 3 ? 3.0 : state.wave >= 2 ? 1.5 : 0;
     state.heatBands.deepRed = Math.max(10, state.heatBands.deepRed - dt * (6 + coolBoost));
     state.heatBands.orange = Math.max(10, state.heatBands.orange - dt * (6.5 + coolBoost));
     state.heatBands.yellow = Math.max(10, state.heatBands.yellow - dt * (7 + coolBoost));
