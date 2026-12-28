@@ -591,6 +591,10 @@
     if (matches.size === 0) {
       isSwapping = false;
       chainDepth = 0;
+      const matchTarget = state.wave * 15;
+      if (state.matched >= matchTarget) {
+        showVictory();
+      }
       return;
     }
 
